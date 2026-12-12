@@ -236,7 +236,8 @@ async def responsive(browser):
                         remove = page.get_by_role('button', name='Remove EUR/USD from watchlist', exact=True)
                         bounds = await remove.bounding_box()
                         assert bounds and bounds['width'] >= 2.75 * font and bounds['height'] >= 2.75 * font, (width,font,bounds)
-                        await remove.click(position={'x':2,'y':2})
+                        # Exercise the expanded side edge, outside the icon but inside rounded corners.
+                        await remove.click(position={'x':2,'y':bounds['height'] / 2})
                         await saved(page)
                         await expect(remove).to_have_count(0)
                         await expect(page.locator('#empty-watch')).to_be_visible()
