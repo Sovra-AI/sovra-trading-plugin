@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "version": "1.0.1",
+  "dependencies": [
+    {
+      "name": "market",
+      "repository": {
+        "owner": "Sovra-AI",
+        "name": "sovra-market-data-plugin"
+      },
+      "version": "1.0.0",
+      "commit": "08afb6ae4beb6a9150ff1297b457100a74c8a430",
+      "network": [
+        "api.frankfurter.dev"
+      ],
+      "tools": [
+        "provider_status",
+        "market_history"
+      ]
+    },
+    {
+      "name": "yahoo",
+      "repository": {
+        "owner": "Sovra-AI",
+        "name": "sovra-yahoo-finance-plugin"
+      },
+      "version": "1.0.0",
+      "commit": "bb0dc87e8b5f29dc2ce75bd398caa813d1c95b5e",
+      "network": [],
+      "tools": [
+        "provider_status",
+        "market_history",
+        "import_yahoo_csv"
+      ]
+    }
+  ]
+}

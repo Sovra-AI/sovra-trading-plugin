@@ -1,0 +1,22 @@
+# Changelog
+
+## [Unreleased]
+
+## [1.0.1] - 2026-12-12
+
+- Give watchlist removal a full 44-by-44 touch target at normal text size and scale it with larger text.
+
+- Save chart resets for imported history and cached currency rates; restore the chosen range when reopened.
+- Keep empty-chart guidance inside narrow panes with an accessible description.
+- Display the provider’s full supported price range while retaining safe bounds for practice-account arithmetic.
+- Clear the non-USD practice restriction when a USD market becomes available without clearing save feedback.
+- Keep chart labels readable on phones and at large text sizes; use the host/browser theme for controls.
+
+## [1.0.0] - 2026-12-12
+
+- Add the Sovra market workspace with automatic daily currency charts and separate,
+  pinned market-data and Yahoo-import plugin dependencies.
+- Add historical stock imports, chart inspection/marks, watchlists, saved notes and
+  a reviewed practice account using sample money.
+- Support compact phone panels, keyboard controls, both host themes and large text.
+- Preserve visible drafts on save errors and label cached/reference/imported data.
