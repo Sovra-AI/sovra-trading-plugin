@@ -1,0 +1,12 @@
+{
+  "api_version": 3,
+  "title": "Explore markets and practise trading",
+  "description": "Daily currency charts, imported Yahoo stock history, a watchlist, notes and a practice account. Continue on your paired phones.",
+  "entry": "workspace/index.html",
+  "state_version": 1,
+  "assets": {
+    "workspace/app.js": "8f067cc744209bea26b063d2e26cc3b1adf2e9412e64027cb1ff5aca7d3fe5bf",
+    "workspace/index.html": "6e8077875527c02cc4d71358b455ad697702a38e0ba6ddaaaae80bdc806199ac",
+    "workspace/styles.css": "33022179e46dd31ab9e0bd65f04338e6ea0bb642f329ddb8ea87e2534de51452"
+  }
+}

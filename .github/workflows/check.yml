@@ -1,0 +1,22 @@
+name: Check plugin
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 tests/check_package.py
+      - run: node --check workspace/app.js
+      - run: pip install playwright==1.58.0
+      - run: python3 -m playwright install --with-deps chrome
+      - run: python3 tests/test_browser.py
