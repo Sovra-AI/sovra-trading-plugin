@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-12
+
+- Keep the inspected chart point when a phone folds, rotates or resizes its workspace.
+  Choose the newest point only when loading or refreshing a market or date range.
+
 ## [1.0.1] - 2026-12-12
 
 - Give watchlist removal a full 44-by-44 touch target at normal text size and scale it with larger text.

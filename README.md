@@ -4,6 +4,7 @@ An installable Sovra plugin with a chart-first workspace: automatic daily curren
 rates, Yahoo stock-history imports, a watchlist, notes and a practice account.
 Open the same workspace from **Skills** on your computer or a paired native iOS or
 Android app. Keep the computer running; it stores your work and runs the providers.
+Resizing or rotating the workspace keeps the price point you are inspecting.
 
 Install **Markets and practice trading** from **Plugins**, review the combined
 permissions, and choose **Open workspace**. Sovra installs the separate
