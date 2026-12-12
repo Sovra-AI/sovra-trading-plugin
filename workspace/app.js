@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const PAIRS = ["EUR/USD", "GBP/USD", "JPY/USD"], RANGES = ["1mo", "3mo", "6mo", "1y"];
 const START = 100000 * 1000000;
 let state = { symbol: PAIRS[0], range: "3mo", notes: "", watchlist: [], marks: [], orders: [], average: false, volume: true, cache: null, imported: null };
+let plot = { left: 12, right: 260, width: 320, height: 320 };
 let revision = 0, ready = false, saving = Promise.resolve(), timer, request = 0, pending = null, selected = 0, data = null;
 const money = value => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value / 1000000);
 const priceText = value => Number.isFinite(value) ? value.toLocaleString("en-US", { maximumFractionDigits: 6 }) : "—";
@@ -65,7 +66,7 @@ function inspect(index) {
   const series = points(); if (!series.length) return;
   selected = Math.max(0, Math.min(series.length - 1, index)); const point = series[selected];
   $("candle-detail").textContent = `${dateText(point.time)} · ${point.open === undefined ? "Reference rate" : `Open ${priceText(point.open)} · High ${priceText(point.high)} · Low ${priceText(point.low)} · Close`} ${priceText(point.close)} ${data.currency}`;
-  const marker = $("crosshair"); if (marker) { const at = 24 + (selected + .5) * 706 / series.length; marker.setAttribute("x1", at); marker.setAttribute("x2", at); }
+  const marker = $("crosshair"); if (marker) { const at = plot.left + (selected + .5) * (plot.right - plot.left) / series.length; marker.setAttribute("x1", at); marker.setAttribute("x2", at); }
 }
 function renderChart() {
   const series = points(), chart = $("chart"); chart.replaceChildren(); $("prices").replaceChildren();
@@ -79,20 +80,24 @@ function renderChart() {
   if (!series.length) { chart.append(svg("text", { x: 400, y: 190, "text-anchor": "middle", class: "chart-label" }, "Prices will appear here. Use Refresh prices to retry.")); renderPractice(); return; }
   const previous = series.at(-2)?.close ?? series[0].close, change = (series.at(-1).close / previous - 1) * 100;
   $("price-change").textContent = `${change >= 0 ? "+" : ""}${change.toFixed(2)}%`; $("price-change").className = change >= 0 ? "positive" : "negative";
-  const volume = data.status === "historical" && state.volume, bottom = volume ? 268 : 328;
+  const font = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const width = Math.max(220, chart.clientWidth), height = Math.max(font * 18, Math.min(font * 35, width * .55));
+  plot = { left: 12, right: width - Math.min(width * .32, font * 5.5), width, height };
+  chart.setAttribute("viewBox", `0 0 ${width} ${height}`); chart.style.height = `${height}px`;
+  const volume = data.status === "historical" && state.volume, bottom = height - (volume ? 85 : 45);
   const minimum = Math.min(...series.map(point => point.low ?? point.close)), maximum = Math.max(...series.map(point => point.high ?? point.close));
   const padding = Math.max((maximum - minimum) * .08, maximum * .001), low = minimum - padding, high = maximum + padding;
-  const x = index => 24 + (index + .5) * 706 / series.length, y = value => bottom - (value - low) / (high - low) * (bottom - 24);
+  const x = index => plot.left + (index + .5) * (plot.right - plot.left) / series.length, y = value => bottom - (value - low) / (high - low) * (bottom - 24);
   chart.append(svg("desc", { id: "chart-description" }, `${state.symbol}, ${series.length} daily observations. ${data.status === "reference" ? "Reference-rate line chart." : "Imported historical candles."} Arrow keys inspect values; the Price history table follows.`));
-  for (let tick = 0; tick <= 4; tick++) { const value = low + (high - low) * tick / 4, at = y(value); chart.append(svg("line", { x1: 24, x2: 730, y1: at, y2: at, class: "chart-grid" }), svg("text", { x: 742, y: at + 4, class: "chart-label" }, priceText(value))); }
+  for (let tick = 0; tick <= 4; tick++) { const value = low + (high - low) * tick / 4, at = y(value); chart.append(svg("line", { x1: plot.left, x2: plot.right, y1: at, y2: at, class: "chart-grid" }), svg("text", { x: plot.right + 8, y: at + 4, class: "chart-label" }, priceText(value))); }
   if (data.status === "reference") chart.append(svg("path", { class: "rate-line", d: series.map((point, index) => `${index ? "L" : "M"}${x(index)},${y(point.close)}`).join(" "), fill: "none", stroke: "var(--sovra-primary, Highlight)", "stroke-width": 2.5 }));
   else {
-    const width = Math.max(2, 706 / series.length * .65), maxVolume = Math.max(1, ...series.map(point => point.volume));
-    series.forEach((point, index) => { const color = point.close >= point.open ? "var(--sovra-positive, var(--sovra-chart-one, currentColor))" : "var(--sovra-negative, var(--sovra-chart-two, GrayText))"; const candle = svg("g", { class: "candle" }); candle.append(svg("line", { x1: x(index), x2: x(index), y1: y(point.high), y2: y(point.low), stroke: color }), svg("rect", { x: x(index) - width / 2, y: Math.min(y(point.open), y(point.close)), width, height: Math.max(1.5, Math.abs(y(point.open) - y(point.close))), fill: color })); chart.append(candle); if (volume) chart.append(svg("rect", { class: "volume-bar", x: x(index) - width / 2, y: 338 - point.volume / maxVolume * 48, width, height: point.volume / maxVolume * 48, fill: color, opacity: .5 })); });
+    const width = Math.max(2, (plot.right - plot.left) / series.length * .65), maxVolume = Math.max(1, ...series.map(point => point.volume));
+    series.forEach((point, index) => { const color = point.close >= point.open ? "var(--sovra-positive, var(--sovra-chart-one, currentColor))" : "var(--sovra-negative, var(--sovra-chart-two, GrayText))"; const candle = svg("g", { class: "candle" }); candle.append(svg("line", { x1: x(index), x2: x(index), y1: y(point.high), y2: y(point.low), stroke: color }), svg("rect", { x: x(index) - width / 2, y: Math.min(y(point.open), y(point.close)), width, height: Math.max(1.5, Math.abs(y(point.open) - y(point.close))), fill: color })); chart.append(candle); if (volume) chart.append(svg("rect", { class: "volume-bar", x: x(index) - width / 2, y: height - 35 - point.volume / maxVolume * 48, width, height: point.volume / maxVolume * 48, fill: color, opacity: .5 })); });
   }
   if (state.average) { const averages = series.map((_, index) => { const group = series.slice(Math.max(0, index - 6), index + 1); return group.reduce((sum, point) => sum + point.close, 0) / group.length; }); chart.append(svg("path", { class: "moving-average", d: averages.map((value, index) => `${index ? "L" : "M"}${x(index)},${y(value)}`).join(" "), fill: "none", stroke: "var(--sovra-chart-two, GrayText)", "stroke-width": 2 })); }
-  for (const mark of state.marks.filter(mark => mark.symbol === state.symbol)) if (mark.price >= low && mark.price <= high) chart.append(svg("line", { class: "price-mark", x1: 24, x2: 730, y1: y(mark.price), y2: y(mark.price) }));
-  chart.append(svg("line", { id: "crosshair", x1: 0, x2: 0, y1: 20, y2: 340, class: "chart-crosshair" }), svg("text", { x: 24, y: 365, class: "chart-label" }, dateText(series[0].time)), svg("text", { x: 730, y: 365, "text-anchor": "end", class: "chart-label" }, dateText(series.at(-1).time)));
+  for (const mark of state.marks.filter(mark => mark.symbol === state.symbol)) if (mark.price >= low && mark.price <= high) chart.append(svg("line", { class: "price-mark", x1: plot.left, x2: plot.right, y1: y(mark.price), y2: y(mark.price) }));
+  chart.append(svg("line", { id: "crosshair", x1: 0, x2: 0, y1: 20, y2: height - 30, class: "chart-crosshair" }), svg("text", { x: plot.left, y: height - 10, class: "chart-label" }, dateText(series[0].time)), svg("text", { x: plot.right, y: height - 10, "text-anchor": "end", class: "chart-label" }, dateText(series.at(-1).time)));
   for (const point of series.slice(-20)) { const row = node("tr", ""); for (const text of [dateText(point.time), ...[point.open, point.high, point.low, point.close].map(priceText)]) row.append(node("td", text)); $("prices").append(row); }
   inspect(series.length - 1); renderPractice();
 }
@@ -186,8 +191,9 @@ $("undo-mark").onclick = () => { const index = state.marks.findLastIndex(mark =>
 $("chart-focus").onclick = () => $("chart").focus();
 for (const [id, step] of [["zoom-in", -1], ["zoom-out", 1]]) $(id).onclick = () => { state.range = RANGES[Math.max(0, Math.min(3, RANGES.indexOf(state.range) + step))]; $("range").value = state.range; save(); refresh(); };
 $("chart-reset").onclick = () => { state.range = "3mo"; $("range").value = state.range; refresh(); };
-$("chart").onpointermove = event => { const bounds = $("chart").getBoundingClientRect(); inspect(Math.floor(((event.clientX - bounds.left) / bounds.width * 800 - 24) / 706 * points().length)); };
+$("chart").onpointermove = event => { const bounds = $("chart").getBoundingClientRect(); inspect(Math.floor(((event.clientX - bounds.left) / bounds.width * plot.width - plot.left) / (plot.right - plot.left) * points().length)); };
 $("chart").onkeydown = event => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) { event.preventDefault(); inspect(event.key === "Home" ? 0 : event.key === "End" ? points().length - 1 : selected + (event.key === "ArrowLeft" ? -1 : 1)); } };
+new ResizeObserver(() => { if (ready) renderChart(); }).observe($("chart").parentElement);
 for (const button of document.querySelectorAll(".market-tabs button")) button.onclick = () => { document.querySelector("main").dataset.panel = button.dataset.panel; for (const each of document.querySelectorAll(".market-tabs button")) each.setAttribute("aria-pressed", String(each === button)); };
 const controls = ["symbol", "range", "average", "volume", "zoom-in", "zoom-out", "chart-reset", "watch", "save", "notes", "mark-price", "undo-mark", "review-order", "refresh", "import"];
 for (const id of controls) $(id).disabled = true;

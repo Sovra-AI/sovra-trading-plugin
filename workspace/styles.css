@@ -128,3 +128,10 @@ button, select, summary { min-height: 2.75rem; }
   .market-workspace .chart { min-height: 14rem; }
   .market-workspace .quote-detail { min-height: 3rem; }
 }
+
+/* Numeric chart labels stay readable when the chart narrows; SVG coordinates
+   follow the actual pane instead of shrinking an 800px desktop canvas. */
+.market-workspace .chart { aspect-ratio: auto; min-height: 17.5rem; }
+.chart-label { font-size: .6875rem; }
+#data-status { margin: 0; padding: .625rem .75rem; font-size: .8125rem; color: var(--sovra-muted-foreground, GrayText); border-bottom: .0625rem solid var(--sovra-border, GrayText); }
+:root { color-scheme: light dark; }

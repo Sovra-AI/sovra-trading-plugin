@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep chart labels readable on phones and at large text sizes; use the host/browser theme for controls.
+
 ## [1.0.0] - 2026-12-12
 
 - Add the Sovra market workspace with automatic daily currency charts and separate,
