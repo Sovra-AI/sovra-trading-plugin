@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-12
+
+- Keep the panel being used on a wide screen when folding to the compact screen,
+  including notes, chart inspection and unfinished practice-order input.
+
+- Keep the focused editing field visible through rotation and folding, preserving
+  its unfinished text and selection while the responsive panels settle.
+
 ## [1.0.2] - 2026-12-12
 
 - Keep the inspected chart point when a phone folds, rotates or resizes its workspace.

@@ -256,6 +256,54 @@ async def responsive(browser):
                 assert not errors, errors
             finally: await context.close()
 
+async def editing_continuity(browser):
+    host = Host()
+    context, page, errors = await open_page(browser, host, width=412, height=800)
+    try:
+        await panel(page, 'Watchlist & notes')
+        notes = page.get_by_label('My notes', exact=True)
+        await notes.fill('Keep this unfinished note and my place while rotating')
+        await notes.evaluate('el => el.setSelectionRange(10, 20)')
+        for width, height in [(915, 360), (669, 951), (951, 669), (412, 800)]:
+            await page.set_viewport_size({'width': width, 'height': height})
+            await page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+            await expect(notes).to_be_focused()
+            await expect(notes).to_have_value('Keep this unfinished note and my place while rotating')
+            position = await notes.evaluate('el => ({top: el.getBoundingClientRect().top, bottom: el.getBoundingClientRect().bottom, height: innerHeight, start: el.selectionStart, end: el.selectionEnd})')
+            assert position['top'] >= 0 and position['bottom'] <= position['height'], (width, height, position)
+            assert (position['start'], position['end']) == (10, 20), position
+        assert not errors, errors
+    finally: await context.close()
+
+async def expanded_panel_continuity(browser):
+    context, page, errors = await open_page(browser, Host(), width=951, height=669)
+    try:
+        notes = page.get_by_label('My notes', exact=True)
+        await notes.fill('I started editing on the inner screen')
+        await page.set_viewport_size({'width': 466, 'height': 678})
+        await expect(notes).to_be_visible()
+        await expect(notes).to_be_focused()
+        await expect(notes).to_have_value('I started editing on the inner screen')
+        await expect(page.get_by_role('button', name='Watchlist & notes', exact=True)).to_have_attribute('aria-pressed', 'true')
+        await page.set_viewport_size({'width': 951, 'height': 669})
+        units = page.get_by_label('Units', exact=True)
+        await units.fill('7')
+        await page.set_viewport_size({'width': 466, 'height': 678})
+        await expect(units).to_be_visible()
+        await expect(units).to_be_focused()
+        await expect(units).to_have_value('7')
+        await expect(page.get_by_role('button', name='Practice', exact=True)).to_have_attribute('aria-pressed', 'true')
+        await page.set_viewport_size({'width': 951, 'height': 669})
+        await page.locator('#chart').focus()
+        await page.locator('#chart').press('Home')
+        inspected = await page.locator('#candle-detail').inner_text()
+        await page.set_viewport_size({'width': 466, 'height': 678})
+        await expect(page.locator('#chart')).to_be_visible()
+        await expect(page.locator('#candle-detail')).to_have_text(inspected)
+        await expect(page.get_by_role('button', name='Chart', exact=True)).to_have_attribute('aria-pressed', 'true')
+        assert not errors, errors
+    finally: await context.close()
+
 async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch(channel=os.getenv('PLAYWRIGHT_CHANNEL','chrome'), headless=True)
@@ -266,6 +314,10 @@ async def main():
             print('PASS: reset persistence, bounded empty charts, provider price limits and practice-status recovery')
             await responsive(browser)
             print('PASS: all panels at phone/desktop widths, both themes, 200% text and touch targets')
+            await editing_continuity(browser)
+            print('PASS: focused notes remain visible with their text selection through rotation and folding')
+            await expanded_panel_continuity(browser)
+            print('PASS: closing the inner screen keeps the active notes, practice or chart panel')
         finally: await browser.close()
 
 if __name__ == '__main__': asyncio.run(main())
