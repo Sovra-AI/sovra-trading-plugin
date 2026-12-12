@@ -223,7 +223,19 @@ function keepEditingVisible() {
 }
 window.addEventListener("resize", keepEditingVisible);
 window.visualViewport?.addEventListener("resize", keepEditingVisible);
-for (const button of document.querySelectorAll(".market-tabs button")) button.onclick = () => { document.querySelector("main").dataset.panel = button.dataset.panel; for (const each of document.querySelectorAll(".market-tabs button")) each.setAttribute("aria-pressed", String(each === button)); };
+function showPanel(panel) {
+  document.querySelector("main").dataset.panel = panel;
+  for (const button of document.querySelectorAll(".market-tabs button")) button.setAttribute("aria-pressed", String(button.dataset.panel === panel));
+}
+for (const button of document.querySelectorAll(".market-tabs button")) button.onclick = () => showPanel(button.dataset.panel);
+function rememberActivePanel(event) {
+  const section = event.target.closest(".market-watchlist, .practice-panel, .market-chart, .drawing-tools");
+  if (!section) return;
+  // The wide layout shows every panel; folding must keep the one being used.
+  showPanel(section.matches(".market-watchlist") ? "watchlist" : section.matches(".practice-panel") ? "practice" : "chart");
+}
+document.querySelector("main").addEventListener("focusin", rememberActivePanel);
+document.querySelector("main").addEventListener("pointerdown", rememberActivePanel);
 const controls = ["symbol", "range", "average", "volume", "zoom-in", "zoom-out", "chart-reset", "watch", "save", "notes", "mark-price", "undo-mark", "review-order", "refresh", "import"];
 for (const id of controls) $(id).disabled = true;
 (async () => {

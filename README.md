@@ -6,6 +6,7 @@ Open the same workspace from **Skills** on your computer or a paired native iOS 
 Android app. Keep the computer running; it stores your work and runs the providers.
 Resizing or rotating the workspace keeps the price point you are inspecting and
 keeps the field you are editing visible, with its draft and text selection intact.
+Closing a Duo's inner screen keeps the chart, notes or practice panel you were using.
 
 Install **Markets and practice trading** from **Plugins**, review the combined
 permissions, and choose **Open workspace**. Sovra installs the separate

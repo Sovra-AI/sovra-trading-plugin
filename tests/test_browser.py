@@ -275,6 +275,35 @@ async def editing_continuity(browser):
         assert not errors, errors
     finally: await context.close()
 
+async def expanded_panel_continuity(browser):
+    context, page, errors = await open_page(browser, Host(), width=951, height=669)
+    try:
+        notes = page.get_by_label('My notes', exact=True)
+        await notes.fill('I started editing on the inner screen')
+        await page.set_viewport_size({'width': 466, 'height': 678})
+        await expect(notes).to_be_visible()
+        await expect(notes).to_be_focused()
+        await expect(notes).to_have_value('I started editing on the inner screen')
+        await expect(page.get_by_role('button', name='Watchlist & notes', exact=True)).to_have_attribute('aria-pressed', 'true')
+        await page.set_viewport_size({'width': 951, 'height': 669})
+        units = page.get_by_label('Units', exact=True)
+        await units.fill('7')
+        await page.set_viewport_size({'width': 466, 'height': 678})
+        await expect(units).to_be_visible()
+        await expect(units).to_be_focused()
+        await expect(units).to_have_value('7')
+        await expect(page.get_by_role('button', name='Practice', exact=True)).to_have_attribute('aria-pressed', 'true')
+        await page.set_viewport_size({'width': 951, 'height': 669})
+        await page.locator('#chart').focus()
+        await page.locator('#chart').press('Home')
+        inspected = await page.locator('#candle-detail').inner_text()
+        await page.set_viewport_size({'width': 466, 'height': 678})
+        await expect(page.locator('#chart')).to_be_visible()
+        await expect(page.locator('#candle-detail')).to_have_text(inspected)
+        await expect(page.get_by_role('button', name='Chart', exact=True)).to_have_attribute('aria-pressed', 'true')
+        assert not errors, errors
+    finally: await context.close()
+
 async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch(channel=os.getenv('PLAYWRIGHT_CHANNEL','chrome'), headless=True)
@@ -287,6 +316,8 @@ async def main():
             print('PASS: all panels at phone/desktop widths, both themes, 200% text and touch targets')
             await editing_continuity(browser)
             print('PASS: focused notes remain visible with their text selection through rotation and folding')
+            await expanded_panel_continuity(browser)
+            print('PASS: closing the inner screen keeps the active notes, practice or chart panel')
         finally: await browser.close()
 
 if __name__ == '__main__': asyncio.run(main())
