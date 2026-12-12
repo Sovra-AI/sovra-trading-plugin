@@ -22,7 +22,7 @@ Imports accept up to 120 rows / 10 KB and keep one imported stock at a time;
 replacement requires confirmation. Yahoo automatic access is not scraped or implied.
 
 Practice orders use $100,000 of sample money, require review, and never reach a
-broker. Notes, chart marks, watchlists, imported history and up to 50 practice
+broker. Large prices remain chartable; prices outside the practice account’s supported arithmetic range disable practice orders with a clear explanation. Notes, chart marks, watchlists, imported history and up to 50 practice
 orders are saved together. Failed saves keep the draft visible. A second device's
 newer save is protected; copy an unsaved draft before reopening after a conflict.
 

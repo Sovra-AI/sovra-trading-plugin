@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Save chart resets for imported history and cached currency rates; restore the chosen range when reopened.
+- Keep empty-chart guidance inside narrow panes with an accessible description.
+- Display the provider’s full supported price range while retaining safe bounds for practice-account arithmetic.
+- Clear the non-USD practice restriction when a USD market becomes available without clearing save feedback.
+
 - Keep chart labels readable on phones and at large text sizes; use the host/browser theme for controls.
 
 ## [1.0.0] - 2026-12-12

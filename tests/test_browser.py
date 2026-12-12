@@ -17,6 +17,7 @@ class Host:
         self.calls = []
         self.fail_save = False
         self.fail_data = False
+        self.import_price = 100
         self.gate = asyncio.Event()
         self.gate.set()
 
@@ -46,7 +47,7 @@ class Host:
         assert name == 'yahoo.import_yahoo_csv', name
         if args['csv'] == 'invalid':
             raise RuntimeError('Invalid CSV')
-        return json.dumps({'provider': 'yahoo-finance', 'status': 'historical', 'symbol': args['symbol'], 'currency': args['currency'], 'bars': [{'time': 1767225600 + i * 86400, 'open': 100+i, 'high': 102+i, 'low': 99+i, 'close': 101+i, 'volume': 1000} for i in range(60)]})
+        return json.dumps({'provider': 'yahoo-finance', 'status': 'historical', 'symbol': args['symbol'], 'currency': args['currency'], 'bars': [{'time': 1767225600 + i * 86400, 'open': self.import_price+i, 'high': self.import_price+2+i, 'low': self.import_price-1+i, 'close': self.import_price+1+i, 'volume': 1000} for i in range(60)]})
 
 async def open_page(browser, host, width=1400, height=900, font=16, dark=False):
     context = await browser.new_context(viewport={'width': width, 'height': height}, color_scheme='dark' if dark else 'light')
@@ -146,6 +147,80 @@ async def journey(browser):
     finally:
         await context.close()
 
+async def import_history(page, symbol, currency='USD'):
+    if not await page.get_by_label('Stock symbol', exact=True).is_visible():
+        await page.get_by_text('Import Yahoo stock history', exact=True).click()
+    await page.get_by_label('Stock symbol', exact=True).fill(symbol)
+    await page.get_by_label('Currency', exact=True).fill(currency)
+    await page.get_by_label('Yahoo CSV', exact=True).fill('fixture csv')
+    await page.get_by_role('button', name='Import stock history', exact=True).click()
+    confirm = page.get_by_role('button', name='Replace imported history', exact=True)
+    if await confirm.is_visible(): await confirm.click()
+    await expect(page.locator('#import-status')).to_contain_text('History imported and saved.')
+
+async def provider_boundary_regressions(browser):
+    host = Host()
+    host.import_price = 1000001
+    context, page, errors = await open_page(browser, host)
+    try:
+        await import_history(page, 'HIGH', 'EUR')
+        await expect(page.locator('#chart .candle')).to_have_count(60)
+        await expect(page.locator('#price')).to_have_text('1,000,061')
+        await expect(page.locator('#order-status')).to_contain_text('Choose a USD market')
+        await page.get_by_role('button', name='Mark selected price', exact=True).click()
+        await saved(page)
+        await page.get_by_role('combobox', name=re.compile('^Timeframe')).select_option('1mo')
+        await saved(page)
+        await expect(page.locator('#chart .candle')).to_have_count(32)
+        await page.get_by_role('button', name='Reset chart', exact=True).click()
+        await saved(page)
+        assert host.value['range'] == '3mo', 'reset must persist even when imported history needs no fetch'
+        await page.reload()
+        await expect(page.get_by_role('combobox', name=re.compile('^Timeframe'))).to_have_value('3mo')
+        await expect(page.locator('#chart .candle')).to_have_count(60)
+        await expect(page.locator('#chart .price-mark')).to_have_count(1)
+        await page.get_by_role('combobox', name=re.compile('^Market')).select_option('EUR/USD')
+        await expect(page.get_by_role('button', name='Review practice order', exact=True)).to_be_enabled()
+        await expect(page.locator('#order-status')).to_contain_text('Start with $100,000')
+        await page.get_by_role('button', name='Review practice order', exact=True).click()
+        await page.get_by_role('button', name='Confirm practice order', exact=True).click()
+        await expect(page.locator('#order-status')).to_have_text('Practice order saved. No real order was placed.')
+        await page.set_viewport_size({'width': 1500, 'height': 900})
+        await expect(page.locator('#order-status')).to_have_text('Practice order saved. No real order was placed.')
+        host.import_price = 10000000000
+        await import_history(page, 'LARGE')
+        await expect(page.locator('#chart .candle')).to_have_count(60)
+        await expect(page.locator('#price')).to_have_text('10,000,000,060')
+        await expect(page.get_by_role('button', name='Review practice order', exact=True)).to_be_disabled()
+        await expect(page.locator('#order-status')).to_contain_text('outside the practice account')
+        assert len(host.value['orders']) == 1, 'charting large prices must not relax sample-account arithmetic bounds'
+        assert not errors, errors
+    finally: await context.close()
+    for width, font in [(320,16),(390,32)]:
+        host = Host()
+        context, page, errors = await open_page(browser, host, width=width, height=844, font=font)
+        try:
+            host.fail_data = True
+            await page.get_by_role('combobox', name=re.compile('^Timeframe')).select_option('1mo')
+            await expect(page.locator('#data-status')).to_contain_text('No prices are available')
+            await expect(page.locator('#chart-description')).to_have_text('No prices loaded. Use Refresh prices to retry.')
+            box = await page.locator('#chart').evaluate("""chart => {
+                const bounds = chart.querySelector('[data-empty-chart]').getBBox(), viewport = chart.viewBox.baseVal;
+                return {x:bounds.x,y:bounds.y,right:bounds.x+bounds.width,bottom:bounds.y+bounds.height,width:viewport.width,height:viewport.height};
+            }""")
+            assert 0 <= box['x'] <= box['right'] <= box['width'], (width,font,box)
+            assert 0 <= box['y'] <= box['bottom'] <= box['height'], (width,font,box)
+            calls = len(host.calls)
+            await page.get_by_role('button', name='Reset chart', exact=True).click()
+            await saved(page)
+            assert host.value['range'] == '3mo', 'reset must persist on an exact-range cache hit'
+            assert len(host.calls) == calls, 'reset should reuse the fresh three-month cache'
+            await page.reload()
+            await expect(page.get_by_role('combobox', name=re.compile('^Timeframe'))).to_have_value('3mo')
+            await expect(page.locator('#chart .rate-line')).to_have_count(1)
+            assert not errors, errors
+        finally: await context.close()
+
 async def responsive(browser):
     for width, height, font in [(320,568,16),(390,844,32),(640,420,32),(1024,768,16),(2560,1440,32)]:
         for dark in [False,True]:
@@ -164,6 +239,8 @@ async def main():
         try:
             await journey(browser)
             print('PASS: provider routing, truthful charts, watchlist/notes, practice cancellation/oversell, CSV save failure/replacement, cache errors and phone reopen')
+            await provider_boundary_regressions(browser)
+            print('PASS: reset persistence, bounded empty charts, provider price limits and practice-status recovery')
             await responsive(browser)
             print('PASS: all panels at phone/desktop widths, both themes and 200% text')
         finally: await browser.close()

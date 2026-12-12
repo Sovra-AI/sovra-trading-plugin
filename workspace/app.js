@@ -1,7 +1,9 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const PAIRS = ["EUR/USD", "GBP/USD", "JPY/USD"], RANGES = ["1mo", "3mo", "6mo", "1y"];
-const START = 100000 * 1000000;
+const START = 100000 * 1000000, MAX_PRICE = 1e12;
+const PRACTICE_HINT = "Start with $100,000 in sample money. Nothing is bought or sold for real.";
+let practiceRestriction = "";
 let state = { symbol: PAIRS[0], range: "3mo", notes: "", watchlist: [], marks: [], orders: [], average: false, volume: true, cache: null, imported: null };
 let plot = { left: 12, right: 260, width: 320, height: 320 };
 let revision = 0, ready = false, saving = Promise.resolve(), timer, request = 0, pending = null, selected = 0, data = null;
@@ -19,10 +21,10 @@ function dataset(value) {
   let previous = 0;
   const points = [];
   for (const row of rows) {
-    if (!Number.isSafeInteger(row.time) || row.time <= previous || row.time < 0 || row.time > 253402300799 || !Number.isFinite(row.close) || row.close <= 0 || row.close > 1000000) return null;
+    if (!Number.isSafeInteger(row.time) || row.time <= previous || row.time < 0 || row.time > 253402300799 || !Number.isFinite(row.close) || row.close <= 0 || row.close > MAX_PRICE) return null;
     const point = { time: row.time, close: row.close };
     if (source === "historical") {
-      if (![row.open, row.high, row.low].every(value => Number.isFinite(value) && value > 0 && value <= 1000000) || row.high < Math.max(row.open, row.close) || row.low > Math.min(row.open, row.close) || !Number.isFinite(row.volume) || row.volume < 0) return null;
+      if (![row.open, row.high, row.low].every(value => Number.isFinite(value) && value > 0 && value <= MAX_PRICE) || row.high < Math.max(row.open, row.close) || row.low > Math.min(row.open, row.close) || !Number.isFinite(row.volume) || row.volume < 0) return null;
       Object.assign(point, { open: row.open, high: row.high, low: row.low, volume: row.volume });
     }
     points.push(point); previous = row.time;
@@ -77,13 +79,18 @@ function renderChart() {
   $("mark-price").disabled = !ready || !series.length || state.marks.length >= 20;
   $("undo-mark").disabled = !ready || !state.marks.some(mark => mark.symbol === state.symbol);
   $("price-change").textContent = ""; $("candle-detail").textContent = "";
-  if (!series.length) { chart.append(svg("text", { x: 400, y: 190, "text-anchor": "middle", class: "chart-label" }, "Prices will appear here. Use Refresh prices to retry.")); renderPractice(); return; }
-  const previous = series.at(-2)?.close ?? series[0].close, change = (series.at(-1).close / previous - 1) * 100;
-  $("price-change").textContent = `${change >= 0 ? "+" : ""}${change.toFixed(2)}%`; $("price-change").className = change >= 0 ? "positive" : "negative";
   const font = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const width = Math.max(220, chart.clientWidth), height = Math.max(font * 18, Math.min(font * 35, width * .55));
   plot = { left: 12, right: width - Math.min(width * .32, font * 5.5), width, height };
   chart.setAttribute("viewBox", `0 0 ${width} ${height}`); chart.style.height = `${height}px`;
+  if (!series.length) {
+    chart.append(svg("desc", { id: "chart-description" }, "No prices loaded. Use Refresh prices to retry."));
+    const message = svg("text", { x: width / 2, y: height / 2, "text-anchor": "middle", class: "chart-label", "data-empty-chart": "true" });
+    message.append(svg("tspan", { x: width / 2 }, "No prices loaded"), svg("tspan", { x: width / 2, dy: font * 1.5 }, "Refresh to retry"));
+    chart.append(message); renderPractice(); return;
+  }
+  const previous = series.at(-2)?.close ?? series[0].close, change = (series.at(-1).close / previous - 1) * 100;
+  $("price-change").textContent = `${change >= 0 ? "+" : ""}${change.toFixed(2)}%`; $("price-change").className = change >= 0 ? "positive" : "negative";
   const volume = data.status === "historical" && state.volume, bottom = height - (volume ? 85 : 45);
   const minimum = Math.min(...series.map(point => point.low ?? point.close)), maximum = Math.max(...series.map(point => point.high ?? point.close));
   const padding = Math.max((maximum - minimum) * .08, maximum * .001), low = minimum - padding, high = maximum + padding;
@@ -130,11 +137,16 @@ function renderPractice() {
   const account = portfolio(), last = points().at(-1), price = last ? Math.round(last.close * 1000000) : 0;
   $("account").textContent = `Cash ${money(account.cash)} · ${(account.holdings[state.symbol] || 0)} units held`;
   $("order-quote").textContent = last ? `${state.symbol} · ${priceText(last.close)} ${data.currency} per unit · ${data.source_date}` : "Load prices to practise.";
-  $("review-order").disabled = !ready || !price || data?.currency !== "USD" || state.orders.length >= 50;
+  const supportedPrice = Number.isSafeInteger(price) && price > 0;
+  $("review-order").disabled = !ready || !supportedPrice || data?.currency !== "USD" || state.orders.length >= 50;
   $("orders").replaceChildren(); $("empty-orders").hidden = state.orders.length > 0;
   for (const order of [...state.orders].reverse()) { const row = node("tr", ""); for (const text of [order.symbol, order.side === "buy" ? "Buy" : "Sell", order.quantity, priceText(order.price / 1000000), money(order.price * order.quantity)]) row.append(node("td", text)); $("orders").append(row); }
-  if (data && data.currency !== "USD") $("order-status").textContent = "This practice account uses USD. Choose a USD market to practise.";
-  else if (state.orders.length >= 50) $("order-status").textContent = "This practice account has reached its 50-order limit. Your history is kept.";
+  const restriction = data && data.currency !== "USD" ? "This practice account uses USD. Choose a USD market to practise."
+    : last && !supportedPrice ? "This price is outside the practice account’s supported range. You can still inspect the chart."
+    : state.orders.length >= 50 ? "This practice account has reached its 50-order limit. Your history is kept." : "";
+  if (restriction) $("order-status").textContent = restriction;
+  else if (practiceRestriction && $("order-status").textContent === practiceRestriction) $("order-status").textContent = PRACTICE_HINT;
+  practiceRestriction = restriction;
 }
 function closeReview() { pending = null; $("order-entry").hidden = false; $("order-review").hidden = true; }
 $("review-order").onclick = () => {
@@ -190,7 +202,7 @@ $("mark-price").onclick = () => { if (!points()[selected] || state.marks.length 
 $("undo-mark").onclick = () => { const index = state.marks.findLastIndex(mark => mark.symbol === state.symbol); if (index >= 0) state.marks.splice(index, 1); renderChart(); save(); };
 $("chart-focus").onclick = () => $("chart").focus();
 for (const [id, step] of [["zoom-in", -1], ["zoom-out", 1]]) $(id).onclick = () => { state.range = RANGES[Math.max(0, Math.min(3, RANGES.indexOf(state.range) + step))]; $("range").value = state.range; save(); refresh(); };
-$("chart-reset").onclick = () => { state.range = "3mo"; $("range").value = state.range; refresh(); };
+$("chart-reset").onclick = () => { state.range = "3mo"; $("range").value = state.range; save(); refresh(); };
 $("chart").onpointermove = event => { const bounds = $("chart").getBoundingClientRect(); inspect(Math.floor(((event.clientX - bounds.left) / bounds.width * plot.width - plot.left) / (plot.right - plot.left) * points().length)); };
 $("chart").onkeydown = event => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) { event.preventDefault(); inspect(event.key === "Home" ? 0 : event.key === "End" ? points().length - 1 : selected + (event.key === "ArrowLeft" ? -1 : 1)); } };
 new ResizeObserver(() => { if (ready) renderChart(); }).observe($("chart").parentElement);
@@ -208,7 +220,7 @@ for (const id of controls) $(id).disabled = true;
     state.notes = typeof value.notes === "string" ? value.notes.slice(0, 4000) : "";
     state.watchlist = Array.isArray(value.watchlist) ? [...new Set(value.watchlist.filter(known))].slice(0, 4) : [];
     state.average = value.average === true; state.volume = value.volume !== false; state.orders = cleanOrders(value.orders);
-    state.marks = Array.isArray(value.marks) ? value.marks.filter(mark => mark && known(mark.symbol) && Number.isFinite(mark.price) && mark.price > 0 && mark.price < 1000000).slice(0, 20).map(mark => ({ symbol: mark.symbol, price: mark.price })) : [];
+    state.marks = Array.isArray(value.marks) ? value.marks.filter(mark => mark && known(mark.symbol) && Number.isFinite(mark.price) && mark.price > 0 && mark.price <= MAX_PRICE).slice(0, 20).map(mark => ({ symbol: mark.symbol, price: mark.price })) : [];
     ready = true; for (const id of controls) $(id).disabled = false;
     $("notes").value = state.notes; $("range").value = state.range; $("average").checked = state.average; $("volume").checked = state.volume;
     updateSymbols(); renderWatchlist(); $("status").textContent = "Ready"; await refresh();

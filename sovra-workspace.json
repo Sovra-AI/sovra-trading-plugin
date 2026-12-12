@@ -5,7 +5,7 @@
   "entry": "workspace/index.html",
   "state_version": 1,
   "assets": {
-    "workspace/app.js": "ee7bb60a9b11d069bd369e537e8d4cd69cdb59e4084bf1a3b3bb0e264d3f4c9b",
+    "workspace/app.js": "87bac23f88a63cc0434151422fbc6e467bb1e2dc66bd785e1adab4444d7fd4a5",
     "workspace/index.html": "3bdd419b2e32d1ace8e2a6b285f0ca8c89829f0d1b074845098413ff43627469",
     "workspace/styles.css": "90e7488a3e6a6435945f87c91b02f68cde78a7fccff0c420876252cf052b9915"
   }
