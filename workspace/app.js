@@ -6,7 +6,7 @@ const PRACTICE_HINT = "Start with $100,000 in sample money. Nothing is bought or
 let practiceRestriction = "";
 let state = { symbol: PAIRS[0], range: "3mo", notes: "", watchlist: [], marks: [], orders: [], average: false, volume: true, cache: null, imported: null };
 let plot = { left: 12, right: 260, width: 320, height: 320 };
-let revision = 0, ready = false, saving = Promise.resolve(), timer, request = 0, pending = null, selected = 0, data = null;
+let revision = 0, ready = false, saving = Promise.resolve(), timer, request = 0, pending = null, selected = -1, data = null;
 const money = value => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value / 1000000);
 const priceText = value => Number.isFinite(value) ? value.toLocaleString("en-US", { maximumFractionDigits: 6 }) : "—";
 const dateText = time => new Date(time * 1000).toISOString().slice(0, 10);
@@ -106,7 +106,7 @@ function renderChart() {
   for (const mark of state.marks.filter(mark => mark.symbol === state.symbol)) if (mark.price >= low && mark.price <= high) chart.append(svg("line", { class: "price-mark", x1: plot.left, x2: plot.right, y1: y(mark.price), y2: y(mark.price) }));
   chart.append(svg("line", { id: "crosshair", x1: 0, x2: 0, y1: 20, y2: height - 30, class: "chart-crosshair" }), svg("text", { x: plot.left, y: height - 10, class: "chart-label" }, dateText(series[0].time)), svg("text", { x: plot.right, y: height - 10, "text-anchor": "end", class: "chart-label" }, dateText(series.at(-1).time)));
   for (const point of series.slice(-20)) { const row = node("tr", ""); for (const text of [dateText(point.time), ...[point.open, point.high, point.low, point.close].map(priceText)]) row.append(node("td", text)); $("prices").append(row); }
-  inspect(series.length - 1); renderPractice();
+  inspect(selected < 0 ? series.length - 1 : selected); renderPractice();
 }
 function renderWatchlist() {
   const active = document.activeElement?.dataset.symbol;
@@ -117,6 +117,7 @@ function renderWatchlist() {
 }
 async function refresh(force = false) {
   if (!ready) return;
+  selected = -1;
   const generation = ++request, symbol = state.symbol, range = state.range; pending = null; closeReview();
   if (symbol === state.imported?.symbol) { $("refresh").disabled = false; data = state.imported; $("data-status").textContent = "Historical CSV import. Prices do not update automatically."; renderChart(); return; }
   data = state.cache?.symbol === symbol && state.cache.range === range ? state.cache : null;

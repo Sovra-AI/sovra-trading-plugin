@@ -81,6 +81,15 @@ async def journey(browser):
         await expect(page.locator('#chart .rate-line')).to_have_count(1)
         await expect(page.locator('#chart .candle')).to_have_count(0)
         await expect(page.get_by_label('Volume', exact=True)).to_be_disabled()
+        await page.locator('#chart').focus()
+        await page.locator('#chart').press('Home')
+        inspected = await page.locator('#candle-detail').inner_text()
+        assert inspected.startswith('2026-01-01'), 'the regression must inspect an earlier point'
+        for width, height in [(350, 750), (890, 626), (626, 890), (350, 750), (1400, 900)]:
+            await page.set_viewport_size({'width': width, 'height': height})
+            await page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+            await expect(page.locator('#candle-detail')).to_have_text(inspected)
+        await page.locator('#chart').press('End')
         await page.get_by_role('button', name='Add to watchlist').click()
         await page.get_by_label('My notes', exact=True).fill('Keep this across devices')
         await page.get_by_role('button', name='Save now', exact=True).click()
