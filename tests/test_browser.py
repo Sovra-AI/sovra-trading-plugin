@@ -226,10 +226,23 @@ async def responsive(browser):
         for dark in [False,True]:
             context, page, errors = await open_page(browser, Host(), width, height, font, dark)
             try:
+                await page.get_by_role('button', name='Add to watchlist').click()
+                await saved(page)
                 for section in ['Chart','Watchlist & notes','Practice']:
                     await panel(page, section)
                     dimensions = await page.evaluate('({width:innerWidth,content:document.documentElement.scrollWidth})')
                     assert dimensions['content'] <= dimensions['width'], (width,font,section,dimensions)
+                    if section == 'Watchlist & notes':
+                        remove = page.get_by_role('button', name='Remove EUR/USD from watchlist', exact=True)
+                        bounds = await remove.bounding_box()
+                        assert bounds and bounds['width'] >= 2.75 * font and bounds['height'] >= 2.75 * font, (width,font,bounds)
+                        await remove.click(position={'x':2,'y':2})
+                        await saved(page)
+                        await expect(remove).to_have_count(0)
+                        await expect(page.locator('#empty-watch')).to_be_visible()
+                    if font == 16:
+                        undersized = await page.locator('button').evaluate_all("""buttons => buttons.filter(button => button.getClientRects().length).map(button => ({id:button.id,width:button.getBoundingClientRect().width,height:button.getBoundingClientRect().height})).filter(button => button.width < 44 || button.height < 44)""")
+                        assert not undersized, (width,section,undersized)
                 assert not errors, errors
             finally: await context.close()
 
@@ -242,7 +255,7 @@ async def main():
             await provider_boundary_regressions(browser)
             print('PASS: reset persistence, bounded empty charts, provider price limits and practice-status recovery')
             await responsive(browser)
-            print('PASS: all panels at phone/desktop widths, both themes and 200% text')
+            print('PASS: all panels at phone/desktop widths, both themes, 200% text and touch targets')
         finally: await browser.close()
 
 if __name__ == '__main__': asyncio.run(main())
